@@ -52,7 +52,7 @@ function passkeyErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Something went wrong with the passkey.";
 }
 
-export default function LiveAttendance({ role }: { role: string }) {
+export default function LiveAttendance({ role, courseId }: { role: string; courseId?: string }) {
   const isProfessor = role === "professor";
   const isStudent = role === "student";
 
@@ -173,6 +173,7 @@ export default function LiveAttendance({ role }: { role: string }) {
 
   if (!isProfessor && !isStudent) return null;
 
+  const visibleCourses = courses?.filter((course) => !courseId || course.id === courseId);
   const webAuthnSupported = typeof window === "undefined" || browserSupportsWebAuthn();
 
   return (
@@ -218,12 +219,12 @@ export default function LiveAttendance({ role }: { role: string }) {
 
       {courses === null ? (
         <p className={styles.mutedNote}>Loading your courses…</p>
-      ) : courses.length === 0 ? (
+      ) : courses.length === 0 || !visibleCourses?.length ? (
         <p className={styles.mutedNote}>
           {isProfessor ? "You aren't assigned to any courses yet." : "You aren't enrolled in any courses yet."}
         </p>
       ) : (
-        courses.map((course) => {
+        visibleCourses?.map((course) => {
           const session = liveByCourse[course.id] ?? null;
           const roster = session ? attendance[session.id] : undefined;
           return (
