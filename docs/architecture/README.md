@@ -1,22 +1,35 @@
-# Technology stack
+# Tech stack
 
-| Component | Technology |
+| Part | What we use |
 | --- | --- |
-| Web | React, Next.js, TypeScript |
-| Mobile | React Native, Expo, TypeScript |
-| Backend | Python, FastAPI, Uvicorn |
-| API | REST with JSON requests and responses |
-| Database | PostgreSQL; local Docker database or Supabase hosting |
-| ORM and driver | SQLAlchemy, Psycopg 3 |
+| Web | Next.js, React, TypeScript |
+| Backend | FastAPI, Python 3.12 |
+| Database | PostgreSQL 17 with pgvector, on Docker or Supabase |
+| Database code | SQLAlchemy, Psycopg 3 |
 | Migrations | Alembic |
-| Development environment | Docker, Docker Compose, Node.js 24 |
-| Checks | Pytest, ESLint, TypeScript |
+| Login | Supabase Auth |
+| Face matching | DeepFace (Facenet512) |
+| Tests and checks | Pytest, ESLint, TypeScript |
 | CI | GitHub Actions |
-| Collaboration | Git, GitHub, Linear |
+| Local setup | Docker Compose, Node.js 24 |
+| Planning | Linear |
 
-Web and mobile will call the same FastAPI backend. The backend owns database
-access and application rules. The frontend starters are not connected to it yet.
-Authentication has not been selected. Attendance verification methods will be
-evaluated in a later iteration.
+## How it fits together
 
-See [project setup](../../README.md) for installation and startup instructions.
+1. A user logs in on the web app. Supabase checks the password.
+2. The web app sends the Supabase token with its requests to the backend.
+3. The backend checks the token and the user's role.
+4. The backend reads and writes the database. The web app never does this directly.
+
+For face checks, the web app sends a selfie to the backend. The backend turns it into
+numbers (an embedding) and compares it with the saved embedding. It doesn't save the photo.
+
+## Database tables
+
+| Table | What it stores |
+| --- | --- |
+| `users` | Profiles and roles: student, professor or admin |
+| `courses` | Courses |
+| `course_instructors` | Which professors teach each course |
+| `enrollments` | Which students are in each course |
+| `student_face_embeddings` | One face embedding per student |

@@ -1,59 +1,47 @@
 # Web
 
-Next.js, React, and TypeScript starter using the App Router and CSS modules.
-Install Node.js 24.3 or newer and follow the [repository setup](../README.md).
+The web app, built with Next.js, React and TypeScript.
 
-## Run
+To start it, follow the [project setup](../README.md).
+Changes reload automatically.
 
-On first setup, copy `web/.env.example` to `web/.env.local`:
+## Settings
 
-```powershell
-Copy-Item web/.env.example web/.env.local
-```
+These go in `web/.env.local`.
 
-Keep an existing `.env.local` and add any missing settings instead of overwriting
-it. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to
-the URL and publishable key for the same Supabase project used by the backend.
-Set `NEXT_PUBLIC_API_URL` to your backend address; the default is
-`http://localhost:18000`.
+| Setting | What it's for |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Backend address. Default: `http://localhost:18000` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL. Use the same project as the backend |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key |
 
-The repository root `.env` configures the backend; the web application reads
-its own `web/.env.local`. All `NEXT_PUBLIC_` values are included in browser code.
-Never use a Supabase service-role key, secret key, or database password in web
-configuration. Restart the development server after changing these settings;
-production builds must be rebuilt with the correct public values.
+Anyone can see these values in the browser, so **never put secrets here**. That includes
+the service role key and the database password.
 
-From the repository root:
+After changing a setting, restart the web app. For production, build it again.
 
-```bash
-cd web
-npm ci
-npm run dev
-```
+## Accounts
 
-Open http://localhost:3000. Stop with Ctrl+C; edits reload automatically.
-Docker runs the backend and database separately.
+An admin creates accounts with the backend's `/auth/signup`. There is no public sign-up.
 
-## Login and account setup
+To log in, you need both:
 
-Login checks credentials with Supabase Auth, then loads the user's profile from
-the backend's `GET /auth/me` endpoint. The backend must be running and the account
-must have an active row in `public.users` with the same ID as its Supabase Auth
-user. A Supabase Auth account alone does not grant access to the portal.
+- a Supabase login
+- an active profile in the `users` table with the same ID
 
-Accounts are provisioned by an authenticated administrator through the backend's
-`POST /auth/signup` endpoint. Self-service sign-up is disabled in the web UI.
-The previous demo credentials are no longer supported; use an account that an
-administrator has provisioned.
+`/auth/signup` creates both.
 
-After login, the page displays the account's name and role and offers sign-out.
-Attendance dashboards and face enrollment are not connected to this page yet.
-The dormant sign-up camera preview stays in browser memory and is not uploaded,
-saved, or matched.
+## What works now
+
+- Login and logout.
+- Students can take a selfie and check it against their enrolled face.
+- Light and dark themes.
+
+Taking attendance isn't built yet.
 
 ## Checks
 
-From `web/`:
+Run these from `web/`:
 
 ```bash
 npm run lint
@@ -62,6 +50,9 @@ npx --no-install tsc --noEmit
 npm run build
 ```
 
-`src/app/` contains the page, layout, and styles; `public/` holds static assets.
-`src/lib/supabase.ts` creates the browser authentication client. Missing public
-Supabase settings leave login unavailable and display a configuration error.
+## Folders
+
+| Path | What's in it |
+| --- | --- |
+| `src/app/` | Pages and styles |
+| `src/lib/supabase.ts` | Supabase login |

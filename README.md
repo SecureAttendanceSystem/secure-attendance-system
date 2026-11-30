@@ -1,127 +1,107 @@
 # Secure University Attendance System
 
-Project foundation for a university attendance system: a Next.js web application,
-an Expo mobile application, and a shared FastAPI backend with PostgreSQL.
+A web app for university attendance, with login and face verification.
 
-See the [technology stack](docs/architecture/README.md) and
-[project proposal](docs/Smart_Attendance_Proposal.pdf).
+- **Web:** Next.js
+- **Backend:** FastAPI
+- **Database:** PostgreSQL
+- **Login:** Supabase Auth
 
-## Prerequisites
+More details: [tech stack](docs/architecture/README.md) |
+[project proposal](docs/Smart_Attendance_Proposal.pdf) |
+[contributing](CONTRIBUTING.md)
 
-- [Git](https://git-scm.com/downloads).
-- [Node.js 24](https://nodejs.org/en/download), version 24.3 or newer, with npm.
-- [Docker Desktop](https://docs.docker.com/desktop/) running Linux containers.
-- [Expo Go compatible with SDK 57](https://expo.dev/go), or an Android emulator / macOS iOS simulator, for mobile preview.
+## What you need
 
-Docker provides Python 3.12 and PostgreSQL 17 with pgvector. A host Python installation,
-PostgreSQL installation, or Python virtual environment is not needed.
-If using Ubuntu in WSL, enable its integration in Docker Desktop and use that
-distro rather than `docker-desktop`. Use one terminal environment per checkout;
-run `npm ci` again if switching between Windows and Linux.
-In PowerShell, use `npm.cmd` and `npx.cmd` if script execution is blocked.
+- [Git](https://git-scm.com/downloads)
+- [Node.js 24](https://nodejs.org/en/download), version 24.3 or newer
+- [Docker Desktop](https://docs.docker.com/desktop/)
+- Access to the team's Supabase project
 
-## Clone and configure
+You don't need to install Python or PostgreSQL. Docker provides both.
 
-```bash
-git clone https://github.com/SecureAttendanceSystem/secure-attendance-system.git
-cd secure-attendance-system
-```
+## Set up
 
-When testing an unmerged change, select its branch instead of `sprint`.
-On first setup, copy `.env.example` to `.env` **in the repository root**:
+1. Clone the repository:
 
-```powershell
-Copy-Item .env.example .env
-```
+   ```bash
+   git clone https://github.com/SecureAttendanceSystem/secure-attendance-system.git
+   cd secure-attendance-system
+   ```
 
-For Bash, use `cp .env.example .env`. Keep an existing `.env` rather than overwriting it.
-Leave `DATABASE_URL` commented out to use your own local PostgreSQL database.
+2. Create your settings files. Skip any file you already have:
 
-| Variable | Default / purpose |
+   ```bash
+   cp .env.example .env
+   cp web/.env.example web/.env.local
+   ```
+
+3. Fill in the Supabase values in both files. The [backend settings](backend/README.md#settings)
+   and [web settings](web/README.md#settings) explain each one.
+
+Never commit `.env` or `.env.local`.
+
+## Run
+
+1. Start Docker Desktop.
+
+2. Start the backend and database:
+
+   ```bash
+   docker compose up --build -d
+   ```
+
+3. Create or update the database tables:
+
+   ```bash
+   docker compose exec backend alembic upgrade head
+   ```
+
+   This changes the database that `DATABASE_URL` points to. Check with the team before
+   running it on the shared Supabase database.
+
+4. Start the web app:
+
+   ```bash
+   cd web
+   npm ci
+   npm run dev
+   ```
+
+| What | Where |
 | --- | --- |
-| `DATABASE_URL` | Compose supplies the local database URL when unset |
-| `BACKEND_PORT` | `18000`, mapped to container port `8000` |
-| `APP_NAME` | `Secure Attendance API` |
-| `ENVIRONMENT` | `development`; also accepts `test` or `production` |
-| `LOG_LEVEL` | `INFO`; also accepts `DEBUG`, `WARNING`, `ERROR`, `CRITICAL` |
-| `CORS_ORIGINS` | JSON array of approved browser origins; defaults to localhost and 127.0.0.1 on port 3000 |
-| `JWT_SECRET_KEY` | Required, no default; secret used to sign login access tokens. Generate your own value and never commit it |
+| Web app | http://localhost:3000 |
+| API docs | http://localhost:18000/docs |
+| API health | http://localhost:18000/health |
+| Database health | http://localhost:18000/health/db |
 
-To use Supabase, put its PostgreSQL **session-pooler** URL in the root `.env`, using
-this format with your own connection parameters:
+You need an account to log in. See [accounts](web/README.md#accounts).
 
-```dotenv
-DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/postgres?sslmode=require
-```
+## Common commands
 
-URL-encode special characters in the password. Plain `postgresql://` URLs also
-work. `.env` is ignored by Git; database credentials belong only in the backend
-configuration. Web and mobile do not consume API environment variables yet.
-Shell environment variables override `.env` when Compose reads settings.
+Run these from the repository root.
 
-## Run the project
+| To do this | Run |
+| --- | --- |
+| See what is running | `docker compose ps` |
+| Run backend tests | `docker compose exec backend pytest -p no:cacheprovider` |
+| View backend logs | `docker compose logs -f backend` |
+| Rebuild after changing dependencies | `docker compose up --build -d` |
+| Apply changes to `.env` | `docker compose up -d --force-recreate backend` |
+| Stop the backend and database | `docker compose down` |
 
-Start Docker Desktop. Run the backend and database from the repository root:
+Press Ctrl+C to stop the web app. Your local database data is kept when you stop.
 
-```bash
-docker compose up --build -d
-docker compose exec backend alembic upgrade head
-```
+## Folders
 
-- API documentation: http://localhost:18000/docs
-- API health: http://localhost:18000/health
-- Database health: http://localhost:18000/health/db
+| Folder | What's in it |
+| --- | --- |
+| [`backend/`](backend/README.md) | API, database models and migrations, tests |
+| [`web/`](web/README.md) | Web app |
+| `docs/` | Tech stack and project proposal |
 
-Both health endpoints return `{"status":"ok"}` on success. Alembic applies schema
-changes to the database selected by `DATABASE_URL`; use local PostgreSQL for first setup.
+## Windows tips
 
-In a separate terminal opened at the repository root, start web:
-
-```bash
-cd web
-npm ci
-npm run dev
-```
-
-Open http://localhost:3000. In another terminal opened at the root, start mobile:
-
-```bash
-cd mobile
-npm ci
-npm start
-```
-
-Scan the QR code with compatible Expo Go on a phone on the same network.
-See [mobile setup](mobile/README.md) for emulator instructions.
-
-## Checks and common commands
-
-From the repository root:
-
-```bash
-docker compose ps
-docker compose exec backend pytest -p no:cacheprovider
-docker compose logs -f backend
-```
-
-Stop web/mobile with Ctrl+C. Use `docker compose down` to stop Docker services;
-local database data persists. Rebuild with `docker compose up --build -d` after
-changing dependencies. After editing `.env`, run
-`docker compose up -d --force-recreate backend`.
-
-GitHub Actions runs on every push and on manual runs. It checks web and mobile
-lint/TypeScript, builds the backend, runs backend tests, applies migrations to a
-temporary database, and checks API/database health. Pull requests into `main`
-can only merge when CI passes.
-
-## Repository
-
-```text
-backend/            FastAPI, SQLAlchemy, Alembic, and pytest
-web/                Next.js and TypeScript
-mobile/             React Native, Expo, and TypeScript
-database/           Reserved database scripts and seeds
-docs/               Technology stack and project proposal
-docker-compose.yml  Backend and local PostgreSQL services
-.env.example        Shareable backend settings template
-```
+- If PowerShell blocks `npm` or `npx`, use `npm.cmd` or `npx.cmd`.
+- If you use WSL, turn on its integration in Docker Desktop.
+- If you switch between Windows and WSL, run `npm ci` again.
