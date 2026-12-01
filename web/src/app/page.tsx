@@ -9,6 +9,7 @@ import {
 } from "react";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import StudentDashboard from "@/components/StudentDashboard";
+import ProfessorDashboard from "@/components/ProfessorDashboard";
 import { getSupabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 
@@ -459,7 +460,7 @@ export default function Home() {
         </div>
       </header>
 
-      <div className={`${styles.mainLayout} ${profile?.role === "student" ? styles.dashboardLayout : ""}`}>
+      <div className={`${styles.mainLayout} ${profile && ["student", "professor"].includes(profile.role) ? styles.dashboardLayout : ""}`}>
         <section aria-labelledby="intro-heading" className={styles.intro}>
           <p className={styles.eyebrow}>UNIVERSITY OF NEW BRUNSWICK</p>
           <h1 id="intro-heading">Attendance, made simple.</h1>
@@ -573,6 +574,8 @@ export default function Home() {
                 </div>
               )}
             />
+          ) : profile?.role === "professor" ? (
+            <ProfessorDashboard name={profile.full_name} onSignOut={() => void handleSignOut()} busy={isSubmitting} />
           ) : profile ? (
             <div className={styles.form}>
               <p className={styles.message} role="status">Face scan applies to student accounts.</p>
