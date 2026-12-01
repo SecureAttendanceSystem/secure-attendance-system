@@ -1,71 +1,93 @@
 # Backend
 
-Python 3.12, FastAPI, SQLAlchemy, Psycopg 3, and Alembic. Docker installs the
-dependencies; no local Python virtual environment is needed.
-Configure the root `.env` using the [project setup](../README.md).
+A FastAPI API with a PostgreSQL database. Docker installs everything it needs.
 
-## Run
+To start it, follow the [project setup](../README.md).
+Python changes reload automatically.
 
-From the repository root:
+## Settings
 
-```bash
-docker compose up --build -d
-docker compose exec backend alembic upgrade head
+These go in `.env` in the repository root.
+
+| Setting | Required? | What it's for |
+| --- | --- | --- |
+| `SUPABASE_URL` | Yes | Your Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Lets the backend create accounts. Keep it secret |
+| `DATABASE_URL` | No | Leave unset to use the local Docker database |
+| `BACKEND_PORT` | No | Port on your computer. Default: `18000` |
+| `APP_NAME` | No | Name shown in the API docs. Default: `Secure Attendance API` |
+| `ENVIRONMENT` | No | `development` (default), `test` or `production` |
+| `LOG_LEVEL` | No | `DEBUG`, `INFO` (default), `WARNING`, `ERROR` or `CRITICAL` |
+| `CORS_ORIGINS` | No | Web addresses allowed to call the API. Default: port 3000 on localhost |
+
+To use the Supabase database, set `DATABASE_URL` to its session pooler address:
+
+```dotenv
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/postgres?sslmode=require
 ```
 
-- http://localhost:18000/docs — interactive API documentation
-- http://localhost:18000/health — API health
-- http://localhost:18000/health/db — database connectivity
+URL-encode any special characters in the password.
 
-Both health endpoints return `{"status":"ok"}` on success. The database check
-uses `SELECT 1` and returns HTTP 503 if the connection fails.
-Python edits reload automatically. Rebuild after dependency changes.
+## API
 
-```bash
-docker compose logs -f backend
-docker compose down
-```
+The full list is at http://localhost:18000/docs while the backend is running.
 
-The local PostgreSQL port is internal to Docker. Open its SQL shell with:
+| Path | What it does | Who can use it |
+| --- | --- | --- |
+| `/health`, `/health/db` | Check the API and database | Anyone |
+| `/auth/me` | Get your profile | Anyone logged in |
+| `/auth/signup` | Create an account | Admins |
+| `/courses` | Courses, instructors and student lists | Anyone logged in; access depends on role |
+| `/face/verify` | Compare a selfie with your enrolled face | Students |
+| `/face-spike/...` | Test face enrollment and matching | No login; development only |
 
-```bash
-docker compose exec db psql -U attendance -d attendance
-```
+Requests that need a login send a Supabase access token.
 
-## Tests and migrations
+There is no real face enrollment endpoint yet. `/face-spike/enroll-test` is the only
+endpoint that enrolls a face.
+
+## Tests
 
 ```bash
 docker compose exec backend pytest -p no:cacheprovider
 ```
 
-Tests cover health, settings, CORS, and exception handling without contacting
-a real database. CI tests migrations on its own temporary PostgreSQL database.
+## Change the database
 
-After changing database models, create and review a migration:
+1. Edit the models in `app/models/`.
+
+2. Create a migration and read through it:
+
+   ```bash
+   docker compose exec backend alembic revision --autogenerate -m "describe change"
+   ```
+
+3. Apply it:
+
+   ```bash
+   docker compose exec backend alembic upgrade head
+   ```
+
+Both commands use the database in `DATABASE_URL`. Check with the team before running them
+on the shared Supabase database.
+
+To open the local database:
 
 ```bash
-docker compose exec backend alembic revision --autogenerate -m "describe change"
-docker compose exec backend alembic upgrade head
+docker compose exec db psql -U attendance -d attendance
 ```
 
-Migration commands target the configured database. Coordinate schema changes
-before running them against a shared Supabase project.
+## Folders
 
-## Structure
-
-```text
-app/main.py       Application setup, middleware, and lifespan
-app/api/          APIRouter and endpoint modules
-app/core/         Settings, exception handlers, and logging
-app/database/     SQLAlchemy engine and model base
-app/models/       Database models
-app/schemas/      Request and response models
-app/services/     Reserved application operations
-app/security/     Password hashing and JWT helpers
-alembic/          Migration configuration and revisions
-tests/            Backend foundation tests
-```
-
-Register new route modules in `app/api/router.py`. Settings are supplied by
-Compose, including explicit browser origins for CORS. Errors use JSON `detail`;
-unexpected errors return a generic HTTP 500 response.
+| Folder | What's in it |
+| --- | --- |
+| `app/api/` | API routes. Add new ones to `router.py` |
+| `app/core/` | Settings, errors and logging |
+| `app/database/` | Database connection |
+| `app/models/` | Database tables |
+| `app/schemas/` | Request and response formats |
+| `app/security/` | Supabase token checks |
+| `app/services/` | Face matching |
+| `alembic/` | Migrations |
+| `evaluation/` | Script that measures face matching accuracy |
+| `tests/` | Tests |
