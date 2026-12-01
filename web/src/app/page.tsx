@@ -4,24 +4,23 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type FormEvent,
 } from "react";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import StudentDashboard from "@/components/StudentDashboard";
 import { getSupabase } from "@/lib/supabase";
-import { saveThemePreference, useTheme } from "@/lib/theme";
 import styles from "./page.module.css";
 
+type Role = "student" | "professor";
 type AuthMode = "login" | "signup";
+type ThemeMode = "light" | "dark";
 type Profile = { full_name: string; role: string };
 type FaceScanResult = { matched: boolean; distance: number };
 
 // Turn this on when self-service sign-up is ready to be shown again.
 const SIGN_UP_ENABLED = false;
 
-// Attendance now uses passkeys (see LiveAttendance). The server-side face scan is kept
-// but disconnected; turn this on to show it again after sign-in.
-const FACE_SCAN_ENABLED = false;
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:18000").replace(/\/$/, "");
 
 const NOT_CONFIGURED =
@@ -53,9 +52,47 @@ function apiError(data: unknown, fallback: string): string {
   return fallback;
 }
 
+// Read the saved preference after hydration so server and browser markup initially agree.
+const themeListeners = new Set<() => void>();
+let fallbackTheme: ThemeMode = "light";
+
+function getThemeSnapshot(): ThemeMode {
+  try {
+    const savedTheme = window.localStorage.getItem("attendance-theme");
+    fallbackTheme = savedTheme === "dark" ? "dark" : "light";
+  } catch (error) {
+    console.error("Could not read the theme preference.", error);
+  }
+  return fallbackTheme;
+}
+
+function subscribeToTheme(listener: () => void) {
+  themeListeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    themeListeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function saveThemePreference(theme: ThemeMode) {
+  fallbackTheme = theme;
+  try {
+    window.localStorage.setItem("attendance-theme", theme);
+  } catch (error) {
+    console.error("Could not save the theme preference.", error);
+  }
+  themeListeners.forEach((listener) => listener());
+}
+
 export default function Home() {
-  const theme = useTheme();
+  const theme = useSyncExternalStore(
+    subscribeToTheme,
+    getThemeSnapshot,
+    () => "light",
+  );
   const [mode, setMode] = useState<AuthMode>("login");
+  const [role, setRole] = useState<Role>("student");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -151,7 +188,7 @@ export default function Home() {
         return;
       }
       if (!privacyConsent) {
-        setError("Please confirm that you understand this face preview stays on your device.");
+        setError("Please confirm that you understand how this demo handles your face preview.");
         return;
       }
 
@@ -191,7 +228,6 @@ export default function Home() {
         const signedIn = await fetchProfile(data.session.access_token);
         resetFaceScan();
         setProfile(signedIn);
-        if (FACE_SCAN_ENABLED && signedIn.role === "student") void startFaceScan();
       } catch (profileError) {
         setError(profileError instanceof Error ? profileError.message : "Could not load your profile.");
         await supabase.auth.signOut();
@@ -423,18 +459,18 @@ export default function Home() {
         </div>
       </header>
 
-      <div className={`${styles.mainLayout} ${profile ? styles.dashboardLayout : ""}`}>
+      <div className={`${styles.mainLayout} ${profile?.role === "student" ? styles.dashboardLayout : ""}`}>
         <section aria-labelledby="intro-heading" className={styles.intro}>
           <p className={styles.eyebrow}>UNIVERSITY OF NEW BRUNSWICK</p>
           <h1 id="intro-heading">Attendance, made simple.</h1>
           <p className={styles.introCopy}>
-            Sign in to check your classes, attendance, and course updates.
+            Sign in to manage campus attendance in one place.
           </p>
 
           {/* This card is a static visual preview; it does not display live class data. */}
           <div aria-label="Attendance portal preview" className={styles.previewCard}>
             <div className={styles.previewTopline}>
-              <span>STUDENT ACCESS</span>
+              <span>STUDENT & FACULTY ACCESS</span>
             </div>
             <p className={styles.previewTitle}>Campus<br />attendance</p>
             <div className={styles.classCard}>
@@ -448,7 +484,7 @@ export default function Home() {
           </div>
 
           <p className={styles.introNote}>
-            For students
+            For students and instructors
           </p>
         </section>
 
@@ -467,12 +503,13 @@ export default function Home() {
             </p>
           </div>
 
-          {profile ? (
-            profile.role === "student" ? (
-              <StudentDashboard name={profile.full_name} onSignOut={() => void handleSignOut()} busy={isSubmitting} />
-            ) : <div className={styles.form}>
-              <p className={styles.message} role="status">This version of the portal is focused on the student dashboard. Sign in with a student account to continue.</p>
-              {!FACE_SCAN_ENABLED ? null : profile.role === "student" ? (
+          {profile?.role === "student" ? (
+            <StudentDashboard
+              name={profile.full_name}
+              onSignOut={() => void handleSignOut()}
+              busy={isSubmitting}
+              onLeaveAttendance={resetFaceScan}
+              faceVerification={(
                 <div className={styles.faceSection}>
                   <div className={styles.faceHeading}>
                     <span>
@@ -534,9 +571,11 @@ export default function Home() {
                     </button>
                   )}
                 </div>
-              ) : (
-                <p className={styles.message} role="status">Face scan applies to student accounts.</p>
               )}
+            />
+          ) : profile ? (
+            <div className={styles.form}>
+              <p className={styles.message} role="status">Face scan applies to student accounts.</p>
 
               {error && <p className={styles.error} role="alert">{error}</p>}
               <button className={styles.submitButton} disabled={isSubmitting} onClick={handleSignOut} type="button">
@@ -585,6 +624,25 @@ export default function Home() {
                       value={fullName}
                     />
 
+                    <label>Account type</label>
+                    <div aria-label="Account type" className={styles.roleButtons}>
+                      <button
+                        aria-pressed={role === "student"}
+                        className={role === "student" ? styles.selectedRole : ""}
+                        onClick={() => setRole("student")}
+                        type="button"
+                      >
+                        Student
+                      </button>
+                      <button
+                        aria-pressed={role === "professor"}
+                        className={role === "professor" ? styles.selectedRole : ""}
+                        onClick={() => setRole("professor")}
+                        type="button"
+                      >
+                        Professor
+                      </button>
+                    </div>
                   </>
                 )}
 

@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import LiveAttendance from "@/components/LiveAttendance";
 import { apiFetch } from "@/lib/api";
 import { saveThemePreference, useTheme } from "@/lib/theme";
 import styles from "@/app/page.module.css";
 
 type Course = { id: string; code: string; title: string; term: string };
 
-// Load one enrolled course and show its real live attendance controls.
+// Load one enrolled course while the replacement attendance API is developed.
 export default function CoursePage() {
   const router = useRouter();
   const { courseId } = useParams<{ courseId: string }>();
@@ -33,7 +32,7 @@ export default function CoursePage() {
       <p className={styles.dashboardEyebrow}>MY COURSE</p>
       {error ? <p className={styles.error} role="alert">{error}</p> : !course ? <p>Loading course…</p> : <>
         <div className={styles.coursePageTitle}><div><h1>{course.code} · {course.title}</h1><p>{course.term}</p></div></div>
-        <section className={styles.coursePagePanel}><h2>Attendance</h2><p>When your professor opens a session, it will appear here.</p><LiveAttendance role="student" courseId={course.id} /></section>
+        <section className={styles.coursePagePanel}><h2>Attendance</h2><p>Live attendance is temporarily unavailable while the new check-in system is being integrated.</p></section>
       </>}
     </div>
   </main>;
