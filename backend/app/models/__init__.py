@@ -3,14 +3,25 @@
 All models should inherit from app.database.base.Base.
 """
 
+from app.models.attendance import AttendanceRecord
+from app.models.audit_log import AuditLog
+from app.models.class_session import ClassSession, SessionRequiredCheck
 from app.models.course import Course, CourseInstructor, Enrollment
+from app.models.enums import AttendanceStatus, CheckKind, SessionStatus
 from app.models.student_face_embedding import StudentFaceEmbedding
 from app.models.user import User, UserRole
 
 __all__ = [
+    "AttendanceRecord",
+    "AttendanceStatus",
+    "AuditLog",
+    "CheckKind",
+    "ClassSession",
     "Course",
     "CourseInstructor",
     "Enrollment",
+    "SessionRequiredCheck",
+    "SessionStatus",
     "StudentFaceEmbedding",
     "User",
     "UserRole",

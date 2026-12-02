@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import { useActiveSession } from "@/lib/useActiveSession";
 import { formatTerm } from "@/lib/term";
 import { saveThemePreference, useTheme } from "@/lib/theme";
 import styles from "@/app/page.module.css";
@@ -16,6 +17,7 @@ export default function CoursePage() {
   const theme = useTheme();
   const [course, setCourse] = useState<Course | null>(null);
   const [error, setError] = useState("");
+  const { session, connection, error: sessionError } = useActiveSession(courseId);
   const pageClass = `${styles.coursePage} ${theme === "dark" ? styles.dark : ""}`;
 
   // The API only returns courses enrolled by the signed-in student.
@@ -33,7 +35,13 @@ export default function CoursePage() {
       <p className={styles.dashboardEyebrow}>MY COURSE</p>
       {error ? <p className={styles.error} role="alert">{error}</p> : !course ? <p>Loading course…</p> : <>
         <div className={styles.coursePageTitle}><div><h1>{course.code} · {course.title}</h1><p>{formatTerm(course.term)}</p></div></div>
-        <section className={styles.coursePagePanel}><h2>Attendance</h2><p>Live attendance is temporarily unavailable while the new check-in system is being integrated.</p></section>
+        <section className={styles.coursePagePanel} aria-live="polite"><h2>Attendance</h2>
+          {sessionError ? <p className={styles.error} role="alert">{sessionError}</p>
+            : session === undefined ? <p>Checking for an open session…</p>
+            : session ? <p><b>Attendance is open</b>{session.actual_start && ` since ${new Date(session.actual_start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}. Check-in will be available here.</p>
+            : <p>No attendance session is open for this course right now. This page updates when your professor starts one.</p>}
+          {connection === "stale" && <p><small>Live updates are disconnected. Reload the page to check again.</small></p>}
+        </section>
       </>}
     </div>
   </main>;

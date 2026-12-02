@@ -34,6 +34,9 @@ type Props = {
   lastUpdated: string | null;
   busy?: boolean;
   error?: string | null;
+  // Check-in results for the open session: while loading or failed, statuses are unknown.
+  attendanceLoading?: boolean;
+  attendanceError?: string | null;
 };
 const options = [
   { key: "face", label: "Face verification", description: "Match the student’s face to their enrolled profile.", icon: "face" },
@@ -60,7 +63,7 @@ function Icon({ name }: { name: string }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
 
-export default function ProfessorDashboard({ name, courses, selectedCourseId, onSelectCourse, onChangeCheck, onStartSession, onEndSession, onRefresh, onSignOut, connection, lastUpdated, busy = false, error, theme, preview = false, loading = false, courseLoadFailed = false, onReload }: Props) {
+export default function ProfessorDashboard({ name, courses, selectedCourseId, onSelectCourse, onChangeCheck, onStartSession, onEndSession, onRefresh, onSignOut, connection, lastUpdated, busy = false, error, theme, preview = false, loading = false, courseLoadFailed = false, onReload, attendanceLoading = false, attendanceError = null }: Props) {
   const [section, setSection] = useState<Section>("courses");
   const [query, setQuery] = useState("");
   const [selectedTerm, setSelectedTerm] = useState("All courses");
@@ -96,7 +99,7 @@ export default function ProfessorDashboard({ name, courses, selectedCourseId, on
       </div>
       {error && <div className={styles.error} role="alert">{error}</div>}
       {loading && <p role="status" className={styles.update}>Loading your courses and rosters…</p>}
-      {!preview && <p className={styles.note} role="status">Live attendance is temporarily unavailable. Verification selections are drafts only.</p>}
+      {!preview && <p className={styles.note} role="status">The checks you select are saved with the session when you start it.</p>}
       {section === "courses" && <div className={shared.dashboardGrid}>
         <section aria-label="My courses" className={shared.coursesSection}>
           <div className={shared.sectionHeading}><h2>My Courses</h2><span>{loading ? "Loading…" : courseLoadFailed ? "Unavailable" : `${visibleCourses.length} courses`}</span></div>
@@ -130,8 +133,8 @@ export default function ProfessorDashboard({ name, courses, selectedCourseId, on
             {options.map(option => <div className={styles.settingRow} key={option.key}><span className={styles.iconBox}><Icon name={option.icon}/></span><div className={styles.settingText}><b>{option.label}</b><small>{option.description}</small></div><button type="button" role="switch" aria-label={option.label} aria-checked={checks?.[option.key] ?? false} disabled={isOpen || busy} className={styles.switch} onClick={() => onChangeCheck(selected.course.id, option.key, !checks?.[option.key])}><span/></button><span className={styles.switchLabel}>{checks?.[option.key] ? "On" : "Off"}</span></div>)}
             <div className={styles.note}>{isOpen ? "You can change these settings after the session ends." : "Students must always sign in and have an open attendance session."}</div>
           </div>
-          <aside className={styles.sessionSummary} aria-label="Attendance session"><h3>{isOpen ? "Attendance is open" : "Attendance session"}</h3><p>{isOpen ? `Opened at ${time(session.startedAt)}` : preview ? "Students can check in after you start the simulated session." : "Starting real attendance requires the new session API."}</p>
-            {isOpen ? <button type="button" className={styles.primary} onClick={() => navigate("attendance")}>View live attendance <Icon name="chevron"/></button> : <button type="button" className={styles.primary} disabled={busy || !preview || !onStartSession} onClick={() => { if (preview && onStartSession) { onStartSession(selected.course.id); navigate("attendance"); } }}>Start attendance <Icon name="chevron"/></button>}
+          <aside className={styles.sessionSummary} aria-label="Attendance session"><h3>{isOpen ? "Attendance is open" : "Attendance session"}</h3><p>{isOpen ? `Opened at ${time(session.startedAt)}` : preview ? "Students can check in after you start the simulated session." : onStartSession ? "Students see the session as soon as you start it." : "Starting real attendance requires the new session API."}</p>
+            {isOpen ? <button type="button" className={styles.primary} onClick={() => navigate("attendance")}>View live attendance <Icon name="chevron"/></button> : <button type="button" className={styles.primary} disabled={busy || !onStartSession} onClick={() => { if (onStartSession) { onStartSession(selected.course.id); navigate("attendance"); } }}>Start attendance <Icon name="chevron"/></button>}
             {!isOpen && session && <button type="button" className={styles.secondary} onClick={() => navigate("attendance")}>View last session</button>}
           </aside>
         </div>
@@ -148,7 +151,9 @@ export default function ProfessorDashboard({ name, courses, selectedCourseId, on
         {session && <p className={styles.note}>Required checks: Sign-in, open session{options.filter(option => session.checks[option.key]).map(option => `, ${option.label}`).join("")}.</p>}
         {isOpen && <p className={styles.update}>Last updated: {time(lastUpdated)}</p>}
         {isOpen && connection === "stale" && <p className={styles.warning} role="status">Connection interrupted. These results may be out of date. Refresh after reconnecting.</p>}
-        {session ? <>
+        {session && attendanceError ? <div className={styles.error} role="alert"><p>Couldn&apos;t load check-ins: {attendanceError} Student statuses are unknown until they load.</p><button type="button" className={styles.secondary} disabled={busy} onClick={() => onRefresh?.(selected.course.id)}><Icon name="refresh"/> Retry</button></div>
+        : session && attendanceLoading ? <p className={styles.update} role="status">Loading check-ins…</p>
+        : session ? <>
           <div className={styles.attendanceStats}>{[{key:"present", label:"Present", value:present},{key:"pending", label:isOpen?"Not checked in":"No check-in", value:pending},{key:"flagged",label:"Flagged",value:flagged},{key:"failed",label:"Failed",value:failed}].map(s=><div key={s.key}><b className={styles[s.key as Student["status"]]}>{s.value}</b><small>{s.label}</small></div>)}</div>
           <div className={styles.tableTools}><label className={styles.search}><Icon name="search"/><input aria-label="Search students" placeholder="Search students" value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label="Filter by attendance status" value={filter} onChange={e=>setFilter(e.target.value as Filter)}><option value="all">All statuses</option>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{value === "pending" && !isOpen ? "No successful check-in" : label}</option>)}</select></div>
           <div className={styles.tableScroll}><table className={styles.table}><thead><tr><th scope="col">Student</th><th scope="col">Status</th><th scope="col">Check-in time</th><th scope="col">Details</th></tr></thead>{[{label:"Needs attention",items:exceptionRows},{label:"Class roster",items:regularRows}].filter(group=>group.items.length>0).map(group=><tbody key={group.label}><tr className={styles.groupRow}><th colSpan={4} scope="rowgroup">{group.label} ({group.items.length})</th></tr>{group.items.map(s=><tr key={s.id}><td><b>{s.name}</b><small>{s.id}</small></td><td><span className={`${styles.pill} ${styles[s.status]}`}>{s.status === "pending" && !isOpen ? "No check-in" : labels[s.status]}</span></td><td>{time(s.checkedInAt)}</td><td>{s.reason ?? (s.status === "present" ? "Required checks passed" : "—")}</td></tr>)}</tbody>)}</table>{rows.length===0&&<p className={styles.empty}>No students match your filters.</p>}</div><p className={styles.update}>Showing {rows.length} of {session.students.length} students. Failed and flagged students are not counted as present.</p>
