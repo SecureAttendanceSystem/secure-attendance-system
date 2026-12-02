@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     )
     supabase_url: str
     supabase_service_role_key: SecretStr
+    # Highest cosine distance between a check-in photo and the enrolled face that
+    # still counts as a match. 0.30 is DeepFace's default for Facenet512.
+    face_match_threshold: float = Field(default=0.30, gt=0, lt=1)
+    # How long a check-in challenge stays valid after it is issued.
+    check_in_challenge_seconds: int = Field(default=60, ge=10, le=600)
 
     @field_validator("supabase_url")
     @classmethod

@@ -1,8 +1,9 @@
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -11,18 +12,26 @@ from app.api.deps import get_db_session, require_role
 from app.api.routes.courses import can_view_course
 from app.models.attendance import AttendanceRecord
 from app.models.audit_log import AuditLog
+from app.models.check_in_challenge import CheckInChallenge
 from app.models.class_session import ClassSession, SessionRequiredCheck
 from app.models.course import CourseInstructor, Enrollment
-from app.models.enums import AttendanceStatus, SessionStatus
+from app.models.enums import AttendanceStatus, CheckKind, SessionStatus
 from app.models.user import User, UserRole
 from app.schemas.session import (
     AttendanceEntry,
+    CheckInChallengePublic,
     CheckInResult,
     SessionAttendance,
     SessionPublic,
     SessionStart,
 )
-from app.services.attendance_checks import ChecksUnavailable, run_checks
+from app.services.attendance_checks import (
+    CheckEvidence,
+    ChecksUnavailable,
+    required_kinds,
+    run_checks,
+)
+from app.services.face_embedding import extract_face_embedding
 from app.services.realtime import SESSION_ENDED, SESSION_STARTED, publish_session_event
 
 router = APIRouter(tags=["Sessions"])
@@ -213,19 +222,105 @@ def read_own_check_in(
     return None if record is None else CheckInResult.model_validate(record)
 
 
+def open_session_for_check_in(
+    db: Session, student: User, course_id: UUID, session_id: UUID
+) -> ClassSession:
+    """The session, if it's open and the student hasn't already checked in. Takes no locks."""
+    require_enrolment(db, student, course_id)
+    class_session = find_course_session(db, course_id, session_id)
+    if class_session.status != SessionStatus.ACTIVE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This session is not open")
+    record = find_own_record(db, student, class_session)
+    if record is not None and record.status == AttendanceStatus.PRESENT:
+        raise HTTPException(status.HTTP_409_CONFLICT, "You have already checked in")
+    return class_session
+
+
+INVALID_CHALLENGE = "This check-in request is no longer valid. Take the photo again."
+
+
+def use_challenge(
+    db: Session, challenge_id: UUID, student: User, class_session: ClassSession
+) -> None:
+    """Spend a challenge, or reject the request. Committed at once, so a replay always fails."""
+    challenge = db.get(CheckInChallenge, challenge_id, with_for_update=True)
+    now = datetime.now(timezone.utc)
+    # The same message for every case, so nothing is learned by probing.
+    if (
+        challenge is None
+        or challenge.student_id != student.id
+        or challenge.session_id != class_session.id
+        or challenge.used_at is not None
+        or challenge.expires_at <= now
+    ):
+        db.rollback()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, INVALID_CHALLENGE)
+    challenge.used_at = now
+    db.commit()
+
+
+@router.post(
+    "/courses/{course_id}/sessions/{session_id}/check-in/challenge",
+    response_model=CheckInChallengePublic,
+    status_code=status.HTTP_201_CREATED,
+)
+def issue_check_in_challenge(
+    course_id: UUID, session_id: UUID, request: Request, db: DbSession, student: Student
+) -> CheckInChallengePublic:
+    """A one-time token to send with the photo. The page asks for one right before each capture."""
+    class_session = open_session_for_check_in(db, student, course_id, session_id)
+    seconds = request.app.state.settings.check_in_challenge_seconds
+    challenge = CheckInChallenge(
+        id=uuid4(),
+        session_id=class_session.id,
+        student_id=student.id,
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=seconds),
+    )
+    db.add(challenge)
+    db.commit()
+    return CheckInChallengePublic(challenge_id=challenge.id, expires_at=challenge.expires_at)
+
+
 @router.post(
     "/courses/{course_id}/sessions/{session_id}/check-in", response_model=CheckInResult
 )
 def check_in(
-    course_id: UUID, session_id: UUID, db: DbSession, student: Student
+    course_id: UUID,
+    session_id: UUID,
+    request: Request,
+    db: DbSession,
+    student: Student,
+    photo: Annotated[UploadFile | None, File()] = None,
+    challenge: Annotated[UUID | None, Form()] = None,
 ) -> CheckInResult:
     """Record the signed-in student's attendance after running the session's required checks.
 
     Passing every check records them present. A failed or flagged result is
     recorded too, so the professor can see it, and the student may retry; a
     retry updates the same row. Once present, further check-ins are refused.
+
+    When the session requires face, send a live `photo` and a `challenge` from
+    the challenge endpoint as multipart form data. The photo is compared and
+    discarded, never stored.
     """
-    require_enrolment(db, student, course_id)
+    try:
+        class_session = open_session_for_check_in(db, student, course_id, session_id)
+    except HTTPException:
+        db.rollback()
+        raise
+
+    evidence = CheckEvidence(face_threshold=request.app.state.settings.face_match_threshold)
+    if CheckKind.FACE in required_kinds(class_session):
+        if photo is None or challenge is None:
+            db.rollback()
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "This session needs a live face photo to check in.",
+            )
+        use_challenge(db, challenge, student, class_session)
+        # The slow part. It runs before any lock is taken, and a photo with no
+        # face, several faces or a spoof is rejected here with nothing saved.
+        evidence = replace(evidence, face_embedding=extract_face_embedding(photo))
 
     # A shared lock lets classmates check in at the same time but makes
     # end_session wait, so the session can't close between this check and the commit.
@@ -241,7 +336,7 @@ def check_in(
         raise HTTPException(status.HTTP_409_CONFLICT, "You have already checked in")
 
     try:
-        result = run_checks(db, student, class_session)
+        result = run_checks(db, student, class_session, evidence)
     except ChecksUnavailable as error:
         db.rollback()
         raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, str(error)) from None

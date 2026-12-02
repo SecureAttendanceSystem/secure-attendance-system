@@ -16,7 +16,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${session.access_token}`);
-  if (init.body) headers.set("Content-Type", "application/json");
+  // JSON strings only: a FormData upload sets its own multipart boundary.
+  if (typeof init.body === "string") headers.set("Content-Type", "application/json");
 
   let response: Response;
   try {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import FaceCapture from "@/components/FaceCapture";
 import { apiFetch } from "@/lib/api";
 import type { ClassSession } from "@/lib/useActiveSession";
 import styles from "@/app/page.module.css";
@@ -12,6 +13,8 @@ type CheckInResult = {
   checked_in_at: string;
 };
 
+type Challenge = { challenge_id: string; expires_at: string };
+
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 /** Check in to the open session and show the signed-in student's result. The server runs every check. */
@@ -21,6 +24,8 @@ export default function CheckIn({ session }: { session: ClassSession }) {
   const [result, setResult] = useState<{ sessionId: string; value: CheckInResult | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ sessionId: string; message: string } | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const needsFace = session.required_checks.includes("face");
 
   // Load any earlier result, so a reload shows "checked in" instead of the button.
   useEffect(() => {
@@ -33,12 +38,21 @@ export default function CheckIn({ session }: { session: ClassSession }) {
     return () => { cancelled = true; };
   }, [path, session.id]);
 
-  async function checkIn() {
+  // With face: get a one-time challenge right after the photo is taken, then send both together.
+  async function checkIn(photo?: Blob) {
     setBusy(true);
     setError(null);
     try {
-      const value = await apiFetch<CheckInResult>(path, { method: "POST" });
+      let body: FormData | undefined;
+      if (photo) {
+        const { challenge_id } = await apiFetch<Challenge>(`${path}/challenge`, { method: "POST" });
+        body = new FormData();
+        body.append("challenge", challenge_id);
+        body.append("photo", photo, "check-in.jpg");
+      }
+      const value = await apiFetch<CheckInResult>(path, { method: "POST", body });
       setResult({ sessionId: session.id, value });
+      setCameraOpen(false);
     } catch (cause) {
       setError({ sessionId: session.id, message: cause instanceof Error ? cause.message : "Could not check in." });
       // A 409 can mean it was already recorded (another tab, a double tap): show what the server has.
@@ -60,8 +74,11 @@ export default function CheckIn({ session }: { session: ClassSession }) {
     {current?.status === "flagged" && <p role="status"><b>Your check-in was flagged for review.</b> {current.reason} You can try again.</p>}
     {current?.status === "failed" && <p role="status"><b>Your check-in didn&apos;t pass.</b> {current.reason} You can try again.</p>}
     {message && <p className={styles.error} role="alert">{message}</p>}
-    <button className={styles.checkInButton} disabled={busy || current === undefined && !message} onClick={() => void checkIn()} type="button">
-      {busy ? "Checking in…" : current ? "Try again" : "Check in"}
-    </button>
+    {cameraOpen
+      ? <FaceCapture busy={busy} onCapture={photo => void checkIn(photo)} onCancel={() => setCameraOpen(false)} />
+      : <button className={styles.checkInButton} disabled={busy || current === undefined && !message}
+          onClick={() => needsFace ? setCameraOpen(true) : void checkIn()} type="button">
+          {busy ? "Checking in…" : current ? "Try again" : needsFace ? "Check in with your face" : "Check in"}
+        </button>}
   </div>;
 }
