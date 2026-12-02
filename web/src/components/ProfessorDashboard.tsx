@@ -96,7 +96,7 @@ export default function ProfessorDashboard({ name, courses, selectedCourseId, on
       </div>
       {error && <div className={styles.error} role="alert">{error}</div>}
       {loading && <p role="status" className={styles.update}>Loading your courses and rosters…</p>}
-      {!preview && <p className={styles.note} role="status">Live attendance is temporarily unavailable. Verification selections are drafts only.</p>}
+      {!preview && <p className={styles.note} role="status">The checks you select are saved with the session when you start it.</p>}
       {section === "courses" && <div className={shared.dashboardGrid}>
         <section aria-label="My courses" className={shared.coursesSection}>
           <div className={shared.sectionHeading}><h2>My Courses</h2><span>{loading ? "Loading…" : courseLoadFailed ? "Unavailable" : `${visibleCourses.length} courses`}</span></div>
@@ -130,8 +130,8 @@ export default function ProfessorDashboard({ name, courses, selectedCourseId, on
             {options.map(option => <div className={styles.settingRow} key={option.key}><span className={styles.iconBox}><Icon name={option.icon}/></span><div className={styles.settingText}><b>{option.label}</b><small>{option.description}</small></div><button type="button" role="switch" aria-label={option.label} aria-checked={checks?.[option.key] ?? false} disabled={isOpen || busy} className={styles.switch} onClick={() => onChangeCheck(selected.course.id, option.key, !checks?.[option.key])}><span/></button><span className={styles.switchLabel}>{checks?.[option.key] ? "On" : "Off"}</span></div>)}
             <div className={styles.note}>{isOpen ? "You can change these settings after the session ends." : "Students must always sign in and have an open attendance session."}</div>
           </div>
-          <aside className={styles.sessionSummary} aria-label="Attendance session"><h3>{isOpen ? "Attendance is open" : "Attendance session"}</h3><p>{isOpen ? `Opened at ${time(session.startedAt)}` : preview ? "Students can check in after you start the simulated session." : "Starting real attendance requires the new session API."}</p>
-            {isOpen ? <button type="button" className={styles.primary} onClick={() => navigate("attendance")}>View live attendance <Icon name="chevron"/></button> : <button type="button" className={styles.primary} disabled={busy || !preview || !onStartSession} onClick={() => { if (preview && onStartSession) { onStartSession(selected.course.id); navigate("attendance"); } }}>Start attendance <Icon name="chevron"/></button>}
+          <aside className={styles.sessionSummary} aria-label="Attendance session"><h3>{isOpen ? "Attendance is open" : "Attendance session"}</h3><p>{isOpen ? `Opened at ${time(session.startedAt)}` : preview ? "Students can check in after you start the simulated session." : onStartSession ? "Students see the session as soon as you start it." : "Starting real attendance requires the new session API."}</p>
+            {isOpen ? <button type="button" className={styles.primary} onClick={() => navigate("attendance")}>View live attendance <Icon name="chevron"/></button> : <button type="button" className={styles.primary} disabled={busy || !onStartSession} onClick={() => { if (onStartSession) { onStartSession(selected.course.id); navigate("attendance"); } }}>Start attendance <Icon name="chevron"/></button>}
             {!isOpen && session && <button type="button" className={styles.secondary} onClick={() => navigate("attendance")}>View last session</button>}
           </aside>
         </div>
