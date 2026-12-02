@@ -40,6 +40,7 @@ export default function ProfessorPortal({ name, theme, onSignOut, signingOut, si
   const [actionError, setActionError] = useState("");
   const active = useActiveSession(selectedId || null);
   const [attendance, setAttendance] = useState<{ sessionId: string; list: ApiAttendance } | null>(null);
+  const [attendanceError, setAttendanceError] = useState<{ sessionId: string; message: string } | null>(null);
   const [attendanceRevision, setAttendanceRevision] = useState(0);
 
   useEffect(() => {
@@ -89,8 +90,15 @@ export default function ProfessorPortal({ name, theme, onSignOut, signingOut, si
     if (!selectedId || !openSessionId) return;
     let cancelled = false;
     apiFetch<ApiAttendance>(`/courses/${encodeURIComponent(selectedId)}/sessions/${encodeURIComponent(openSessionId)}/attendance`, { cache: "no-store" })
-      .then(list => { if (!cancelled) setAttendance({ sessionId: openSessionId, list }); })
-      .catch(() => { if (!cancelled) setAttendance(null); });
+      .then(list => {
+        if (cancelled) return;
+        setAttendance({ sessionId: openSessionId, list });
+        setAttendanceError(null);
+      })
+      // Don't fall back to an empty list: that would show every student as not checked in.
+      .catch((cause: unknown) => {
+        if (!cancelled) setAttendanceError({ sessionId: openSessionId, message: cause instanceof Error ? cause.message : "Could not load check-ins." });
+      });
     return () => { cancelled = true; };
   }, [selectedId, openSessionId, attendanceRevision]);
 
@@ -128,6 +136,8 @@ export default function ProfessorPortal({ name, theme, onSignOut, signingOut, si
     };
   });
   const connection = active.connection === "live" ? "current" : active.connection;
+  const currentAttendanceError = openSessionId && attendanceError?.sessionId === openSessionId ? attendanceError.message : null;
+  const attendanceLoading = Boolean(openSessionId) && !currentAttendanceError && attendance?.sessionId !== openSessionId;
   return <ProfessorDashboard name={name} theme={theme} courses={views} selectedCourseId={selectedId}
     onSelectCourse={setSelectedId} onSignOut={onSignOut} busy={signingOut || loading || actionBusy} loading={loading} courseLoadFailed={Boolean(error)}
     onStartSession={startSession}
@@ -135,5 +145,6 @@ export default function ProfessorPortal({ name, theme, onSignOut, signingOut, si
     onRefresh={() => { active.refresh(); setAttendanceRevision(old => old + 1); }}
     onChangeCheck={(id, key, value) => setDrafts(old => ({ ...old, [id]: { ...(old[id] ?? defaultChecks), [key]: value } }))}
     onReload={() => { setLoading(true); setError(""); setRevision(old => old + 1); }}
+    attendanceLoading={attendanceLoading} attendanceError={currentAttendanceError}
     connection={connection} lastUpdated={null} error={signOutError || error || actionError || active.error || null} />;
 }

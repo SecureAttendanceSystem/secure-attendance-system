@@ -34,6 +34,9 @@ type Props = {
   lastUpdated: string | null;
   busy?: boolean;
   error?: string | null;
+  // Check-in results for the open session: while loading or failed, statuses are unknown.
+  attendanceLoading?: boolean;
+  attendanceError?: string | null;
 };
 const options = [
   { key: "face", label: "Face verification", description: "Match the student’s face to their enrolled profile.", icon: "face" },
@@ -60,7 +63,7 @@ function Icon({ name }: { name: string }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
 
-export default function ProfessorDashboard({ name, courses, selectedCourseId, onSelectCourse, onChangeCheck, onStartSession, onEndSession, onRefresh, onSignOut, connection, lastUpdated, busy = false, error, theme, preview = false, loading = false, courseLoadFailed = false, onReload }: Props) {
+export default function ProfessorDashboard({ name, courses, selectedCourseId, onSelectCourse, onChangeCheck, onStartSession, onEndSession, onRefresh, onSignOut, connection, lastUpdated, busy = false, error, theme, preview = false, loading = false, courseLoadFailed = false, onReload, attendanceLoading = false, attendanceError = null }: Props) {
   const [section, setSection] = useState<Section>("courses");
   const [query, setQuery] = useState("");
   const [selectedTerm, setSelectedTerm] = useState("All courses");
@@ -148,7 +151,9 @@ export default function ProfessorDashboard({ name, courses, selectedCourseId, on
         {session && <p className={styles.note}>Required checks: Sign-in, open session{options.filter(option => session.checks[option.key]).map(option => `, ${option.label}`).join("")}.</p>}
         {isOpen && <p className={styles.update}>Last updated: {time(lastUpdated)}</p>}
         {isOpen && connection === "stale" && <p className={styles.warning} role="status">Connection interrupted. These results may be out of date. Refresh after reconnecting.</p>}
-        {session ? <>
+        {session && attendanceError ? <div className={styles.error} role="alert"><p>Couldn&apos;t load check-ins: {attendanceError} Student statuses are unknown until they load.</p><button type="button" className={styles.secondary} disabled={busy} onClick={() => onRefresh?.(selected.course.id)}><Icon name="refresh"/> Retry</button></div>
+        : session && attendanceLoading ? <p className={styles.update} role="status">Loading check-ins…</p>
+        : session ? <>
           <div className={styles.attendanceStats}>{[{key:"present", label:"Present", value:present},{key:"pending", label:isOpen?"Not checked in":"No check-in", value:pending},{key:"flagged",label:"Flagged",value:flagged},{key:"failed",label:"Failed",value:failed}].map(s=><div key={s.key}><b className={styles[s.key as Student["status"]]}>{s.value}</b><small>{s.label}</small></div>)}</div>
           <div className={styles.tableTools}><label className={styles.search}><Icon name="search"/><input aria-label="Search students" placeholder="Search students" value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label="Filter by attendance status" value={filter} onChange={e=>setFilter(e.target.value as Filter)}><option value="all">All statuses</option>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{value === "pending" && !isOpen ? "No successful check-in" : label}</option>)}</select></div>
           <div className={styles.tableScroll}><table className={styles.table}><thead><tr><th scope="col">Student</th><th scope="col">Status</th><th scope="col">Check-in time</th><th scope="col">Details</th></tr></thead>{[{label:"Needs attention",items:exceptionRows},{label:"Class roster",items:regularRows}].filter(group=>group.items.length>0).map(group=><tbody key={group.label}><tr className={styles.groupRow}><th colSpan={4} scope="rowgroup">{group.label} ({group.items.length})</th></tr>{group.items.map(s=><tr key={s.id}><td><b>{s.name}</b><small>{s.id}</small></td><td><span className={`${styles.pill} ${styles[s.status]}`}>{s.status === "pending" && !isOpen ? "No check-in" : labels[s.status]}</span></td><td>{time(s.checkedInAt)}</td><td>{s.reason ?? (s.status === "present" ? "Required checks passed" : "—")}</td></tr>)}</tbody>)}</table>{rows.length===0&&<p className={styles.empty}>No students match your filters.</p>}</div><p className={styles.update}>Showing {rows.length} of {session.students.length} students. Failed and flagged students are not counted as present.</p>

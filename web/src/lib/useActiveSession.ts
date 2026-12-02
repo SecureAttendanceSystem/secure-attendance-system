@@ -41,7 +41,8 @@ export function useActiveSession(courseId: string | null | undefined) {
     apiFetch<ClassSession | null>(`/courses/${encodeURIComponent(courseId)}/sessions/active`, { cache: "no-store" })
       .then(session => { if (!cancelled) setState(old => ({ ...old, courseId, session, error: "" })); })
       .catch((cause: unknown) => {
-        if (!cancelled) setState(old => ({ ...old, courseId, error: cause instanceof Error ? cause.message : "Could not load the attendance session." }));
+        // Clear the session too: what we held may belong to the previously selected course.
+        if (!cancelled) setState(old => ({ ...old, courseId, session: undefined, error: cause instanceof Error ? cause.message : "Could not load the attendance session." }));
       });
     return () => { cancelled = true; };
   }, [courseId, revision]);
