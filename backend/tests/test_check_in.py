@@ -12,7 +12,7 @@ from app.models.course import CourseInstructor, Enrollment
 from app.models.enums import AttendanceStatus, CheckKind, SessionStatus
 from app.models.user import UserRole
 from app.services import attendance_checks
-from app.services.attendance_checks import CheckResult, ChecksUnavailable, run_checks
+from app.services.attendance_checks import CheckEvidence, CheckResult, ChecksUnavailable, run_checks
 from tests.test_courses import (
     auth_header,
     fake_supabase_jwks,  # noqa: F401: autouse fixture
@@ -32,16 +32,16 @@ def verifiers(monkeypatch):
     return registry
 
 
-def passing(_db, _student, _session):
+def passing(_db, _student, _session, _evidence):
     return CheckResult(AttendanceStatus.PRESENT)
 
 
 def flagging(reason):
-    return lambda _db, _student, _session: CheckResult(AttendanceStatus.FLAGGED, reason)
+    return lambda _db, _student, _session, _evidence: CheckResult(AttendanceStatus.FLAGGED, reason)
 
 
 def failing(reason):
-    return lambda _db, _student, _session: CheckResult(AttendanceStatus.FAILED, reason)
+    return lambda _db, _student, _session, _evidence: CheckResult(AttendanceStatus.FAILED, reason)
 
 
 def make_open_session(checks=(), status=SessionStatus.ACTIVE):
@@ -108,9 +108,9 @@ def test_student_checks_in_to_a_session_with_no_extra_checks(app, client, settin
 
 
 def test_passing_every_required_check_records_present(app, client, settings, verifiers):
-    verifiers[CheckKind.FACE] = passing
+    verifiers[CheckKind.GPS] = passing
     verifiers[CheckKind.QR] = passing
-    student, class_session, db = set_up(app, checks=[CheckKind.FACE, CheckKind.QR])
+    student, class_session, db = set_up(app, checks=[CheckKind.GPS, CheckKind.QR])
 
     response = client.post(url(class_session), headers=auth_header(settings, student))
 
@@ -121,19 +121,19 @@ def test_passing_every_required_check_records_present(app, client, settings, ver
 
 def test_only_the_required_checks_run(app, client, settings, verifiers):
     ran = []
-    verifiers[CheckKind.FACE] = lambda *_: ran.append("face") or CheckResult(AttendanceStatus.PRESENT)
+    verifiers[CheckKind.QR] = lambda *_: ran.append("qr") or CheckResult(AttendanceStatus.PRESENT)
     verifiers[CheckKind.GPS] = lambda *_: ran.append("gps") or CheckResult(AttendanceStatus.PRESENT)
-    student, class_session, _db = set_up(app, checks=[CheckKind.FACE])
+    student, class_session, _db = set_up(app, checks=[CheckKind.GPS])
 
     client.post(url(class_session), headers=auth_header(settings, student))
 
-    assert ran == ["face"]
+    assert ran == ["gps"]
 
 
 def test_a_failed_check_is_recorded_as_failed(app, client, settings, verifiers):
-    verifiers[CheckKind.FACE] = passing
+    verifiers[CheckKind.GPS] = passing
     verifiers[CheckKind.QR] = failing("QR code expired")
-    student, class_session, db = set_up(app, checks=[CheckKind.FACE, CheckKind.QR])
+    student, class_session, db = set_up(app, checks=[CheckKind.GPS, CheckKind.QR])
 
     response = client.post(url(class_session), headers=auth_header(settings, student))
 
@@ -145,8 +145,8 @@ def test_a_failed_check_is_recorded_as_failed(app, client, settings, verifiers):
 
 
 def test_a_flagged_check_is_recorded_for_review(app, client, settings, verifiers):
-    verifiers[CheckKind.FACE] = flagging("Face match below threshold")
-    student, class_session, db = set_up(app, checks=[CheckKind.FACE])
+    verifiers[CheckKind.GPS] = flagging("Face match below threshold")
+    student, class_session, db = set_up(app, checks=[CheckKind.GPS])
 
     response = client.post(url(class_session), headers=auth_header(settings, student))
 
@@ -176,12 +176,12 @@ def test_check_ins_are_audited(app, client, settings):
 
 def test_a_required_check_without_a_verifier_refuses_the_check_in(app, client, settings, verifiers):
     verifiers[CheckKind.QR] = passing
-    student, class_session, db = set_up(app, checks=[CheckKind.FACE, CheckKind.QR])
+    student, class_session, db = set_up(app, checks=[CheckKind.GPS, CheckKind.QR])
 
     response = client.post(url(class_session), headers=auth_header(settings, student))
 
     assert response.status_code == 501
-    assert "face" in response.json()["detail"]
+    assert "gps" in response.json()["detail"]
     assert not db.committed
     assert db.added == []
 
@@ -192,7 +192,7 @@ def test_no_check_runs_when_one_is_unavailable(verifiers):
     class_session = make_open_session([CheckKind.FACE, CheckKind.QR])
 
     with pytest.raises(ChecksUnavailable) as raised:
-        run_checks(None, make_user(), class_session)
+        run_checks(None, make_user(), class_session, CheckEvidence())
 
     assert raised.value.kinds == [CheckKind.FACE]
     assert ran == []
@@ -257,7 +257,8 @@ def test_the_record_lookup_locks_the_row(app, client, settings):
 
     client.post(url(class_session), headers=auth_header(settings, student))
 
-    [lookup] = db.statements
+    # A quick unlocked look first, then the locked read the write depends on.
+    *_, lookup = db.statements
     sql = str(lookup.compile(dialect=postgresql.dialect()))
     assert "FROM attendance_records" in sql
     assert "FOR UPDATE" in sql
@@ -347,7 +348,7 @@ def test_a_failed_check_outweighs_a_flagged_one(verifiers):
     verifiers[CheckKind.GPS] = failing("Outside the classroom")
     class_session = make_open_session([CheckKind.GPS, CheckKind.FACE])
 
-    result = run_checks(None, make_user(), class_session)
+    result = run_checks(None, make_user(), class_session, CheckEvidence())
 
     assert result.status == AttendanceStatus.FAILED
     assert result.reason == "Face match below threshold; Outside the classroom"
@@ -358,7 +359,7 @@ def test_long_reasons_fit_the_column(verifiers):
     verifiers[CheckKind.QR] = failing("y" * 150)
     class_session = make_open_session([CheckKind.FACE, CheckKind.QR])
 
-    result = run_checks(None, make_user(), class_session)
+    result = run_checks(None, make_user(), class_session, CheckEvidence())
 
     assert len(result.reason) == 200
 

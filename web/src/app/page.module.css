@@ -934,3 +934,13 @@
 .checkInButton { padding: 10px 18px; border: 0; border-radius: 8px; color: #fff; background: #a62465; font-weight: 600; cursor: pointer; }
 .checkInButton:disabled { opacity: .6; cursor: default; }
 .checkInButton:focus-visible { outline: 3px solid #f0a5c6; outline-offset: 2px; }
+
+/* Face capture for check-in (ATT-25). */
+.faceCapture { display: grid; gap: 10px; width: min(100%, 420px); }
+.faceCapture video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: #11151a; transform: scaleX(-1); }
+.faceCapture small { color: #6c7781; }
+.faceCaptureActions { display: flex; gap: 10px; }
+.secondaryButton { padding: 10px 18px; border: 1px solid #cfd5dc; border-radius: 8px; color: #283640; background: #fff; cursor: pointer; }
+.secondaryButton:disabled { opacity: .6; cursor: default; }
+.coursePage.dark .secondaryButton { color: #e6ebf1; background: #303640; border-color: #4a535f; }
+.coursePage.dark .faceCapture small { color: #b9c2ce; }

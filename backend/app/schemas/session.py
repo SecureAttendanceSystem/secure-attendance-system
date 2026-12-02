@@ -64,3 +64,8 @@ class CheckInResult(BaseModel):
     status: AttendanceStatus
     reason: str | None
     checked_in_at: datetime
+
+
+class CheckInChallengePublic(BaseModel):
+    challenge_id: UUID
+    expires_at: datetime
