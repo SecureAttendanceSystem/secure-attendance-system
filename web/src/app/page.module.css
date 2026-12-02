@@ -928,3 +928,9 @@
 .dark .dashboard { background: #191b1f; }
 .dark .modernPanel { background: linear-gradient(135deg, #24272d, #202832); border-color: #3a404a; }
 @media (max-width: 600px) { .dashboardHeader { padding: 0 14px; }.dashboardNav { padding: 0 14px; }.dashboardContent { width: min(100% - 24px, 1180px); padding-top: 24px; }.courseArt { height: 58px; }.courseCardBody { padding: 10px; }.courseCardBody strong { font-size: 12px; }.dashboardTitle h1 { font-size: 27px; } }
+
+/* Student check-in (ATT-26). */
+.checkIn { display: grid; gap: 10px; justify-items: start; margin-top: 14px; }
+.checkInButton { padding: 10px 18px; border: 0; border-radius: 8px; color: #fff; background: #a62465; font-weight: 600; cursor: pointer; }
+.checkInButton:disabled { opacity: .6; cursor: default; }
+.checkInButton:focus-visible { outline: 3px solid #f0a5c6; outline-offset: 2px; }

@@ -12,16 +12,24 @@ from app.api.routes.courses import can_view_course
 from app.models.attendance import AttendanceRecord
 from app.models.audit_log import AuditLog
 from app.models.class_session import ClassSession, SessionRequiredCheck
-from app.models.course import CourseInstructor
+from app.models.course import CourseInstructor, Enrollment
 from app.models.enums import AttendanceStatus, SessionStatus
 from app.models.user import User, UserRole
-from app.schemas.session import AttendanceEntry, SessionAttendance, SessionPublic, SessionStart
+from app.schemas.session import (
+    AttendanceEntry,
+    CheckInResult,
+    SessionAttendance,
+    SessionPublic,
+    SessionStart,
+)
+from app.services.attendance_checks import ChecksUnavailable, run_checks
 from app.services.realtime import SESSION_ENDED, SESSION_STARTED, publish_session_event
 
 router = APIRouter(tags=["Sessions"])
 
 DbSession = Annotated[Session, Depends(get_db_session)]
 Professor = Annotated[User, Depends(require_role(UserRole.PROFESSOR))]
+Student = Annotated[User, Depends(require_role(UserRole.STUDENT))]
 CourseMember = Annotated[User, Depends(require_role(UserRole.PROFESSOR, UserRole.STUDENT))]
 
 
@@ -31,7 +39,7 @@ def require_instructor(db: Session, professor: User, course_id: UUID) -> None:
 
 
 def find_course_session(
-    db: Session, course_id: UUID, session_id: UUID, *, lock: bool = False
+    db: Session, course_id: UUID, session_id: UUID, *, lock: bool | dict[str, bool] = False
 ) -> ClassSession:
     class_session = db.get(ClassSession, session_id, with_for_update=lock)
     if class_session is None or class_session.course_id != course_id:
@@ -172,3 +180,107 @@ def list_attendance(
         flagged=groups[AttendanceStatus.FLAGGED],
         failed=groups[AttendanceStatus.FAILED],
     )
+
+
+def find_own_record(
+    db: Session, student: User, class_session: ClassSession, *, lock: bool = False
+) -> AttendanceRecord | None:
+    statement = select(AttendanceRecord).where(
+        AttendanceRecord.session_id == class_session.id,
+        AttendanceRecord.student_id == student.id,
+    )
+    if lock:
+        statement = statement.with_for_update()
+    return db.scalars(statement).first()
+
+
+def require_enrolment(db: Session, student: User, course_id: UUID) -> None:
+    if db.get(Enrollment, (course_id, student.id)) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
+
+
+@router.get(
+    "/courses/{course_id}/sessions/{session_id}/check-in",
+    response_model=CheckInResult | None,
+)
+def read_own_check_in(
+    course_id: UUID, session_id: UUID, db: DbSession, student: Student
+) -> CheckInResult | None:
+    """The signed-in student's own result for a session, or null if they haven't checked in."""
+    require_enrolment(db, student, course_id)
+    class_session = find_course_session(db, course_id, session_id)
+    record = find_own_record(db, student, class_session)
+    return None if record is None else CheckInResult.model_validate(record)
+
+
+@router.post(
+    "/courses/{course_id}/sessions/{session_id}/check-in", response_model=CheckInResult
+)
+def check_in(
+    course_id: UUID, session_id: UUID, db: DbSession, student: Student
+) -> CheckInResult:
+    """Record the signed-in student's attendance after running the session's required checks.
+
+    Passing every check records them present. A failed or flagged result is
+    recorded too, so the professor can see it, and the student may retry; a
+    retry updates the same row. Once present, further check-ins are refused.
+    """
+    require_enrolment(db, student, course_id)
+
+    # A shared lock lets classmates check in at the same time but makes
+    # end_session wait, so the session can't close between this check and the commit.
+    class_session = find_course_session(db, course_id, session_id, lock={"read": True})
+    if class_session.status != SessionStatus.ACTIVE:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "This session is not open")
+
+    # Lock this student's row so two retries at once can't both write.
+    record = find_own_record(db, student, class_session, lock=True)
+    if record is not None and record.status == AttendanceStatus.PRESENT:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "You have already checked in")
+
+    try:
+        result = run_checks(db, student, class_session)
+    except ChecksUnavailable as error:
+        db.rollback()
+        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, str(error)) from None
+
+    now = datetime.now(timezone.utc)
+    retry = record is not None
+    if record is None:
+        record = AttendanceRecord(
+            id=uuid4(), session_id=class_session.id, student_id=student.id,
+            status=result.status, reason=result.reason, checked_in_at=now,
+        )
+        db.add(record)
+    else:
+        record.status = result.status
+        record.reason = result.reason
+        record.checked_in_at = now
+
+    # The record keeps only the latest attempt; the audit log keeps every one.
+    db.add(
+        AuditLog(
+            actor_id=student.id,
+            action="attendance.check_in",
+            entity_type="attendance_record",
+            entity_id=str(record.id),
+            details={
+                "course_id": str(course_id),
+                "session_id": str(class_session.id),
+                "status": result.status.value,
+                "retry": retry,
+            },
+        )
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        # Another first check-in for this student was saved at the same moment.
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Your check-in was already recorded"
+        ) from None
+
+    return CheckInResult.model_validate(record)
