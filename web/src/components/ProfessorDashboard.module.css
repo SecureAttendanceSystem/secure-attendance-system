@@ -942,23 +942,6 @@
 @media (max-width: 600px) { .content { width: calc(100% - 24px); } .endConfirm { align-items: stretch; } }
 
 
-/* Handwritten typography: reserved for the main page and panel headings. */
-.pageHeading h1,
-.panelHeading h2 {
-  font-family: var(--professor-heading-font), var(--font-sans), sans-serif;
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1.12;
-  overflow-wrap: anywhere;
-}
-.pageHeading h1 {
-  font-size: clamp(42px, 5vw, 60px);
-  margin-bottom: 8px;
-}
-.panelHeading h2 {
-  font-size: clamp(30px, 3.3vw, 40px);
-}
-
 /* Compact, task-first professor workspace. */
 .headerInner,.nav,.content { width: min(100% - 48px, 1120px); }
 .headerInner { min-height: 60px; }
@@ -989,7 +972,6 @@
   align-items: center;
 }
 .setupPanel .panelHeading h2 {
-  font-family: var(--professor-heading-font), var(--font-sans), sans-serif;
   font-size: clamp(29px, 3.2vw, 38px);
   font-weight: 700;
   line-height: 1.15;
@@ -1066,4 +1048,45 @@
   .setupPanel .settingRow .iconBox { display: none; }
   .switch { position: relative; }
   .switch::after { content: ""; position: absolute; inset: -7px 0; }
+}
+
+/* Match the shared student dashboard; keep professor-specific controls scoped. */
+.shell {
+  --bg: #f3f5f8;
+  --accent: #a62465;
+  --soft: #fff0f6;
+  min-height: 0;
+  background: var(--bg);
+  font-size: 13px;
+}
+.shell.dark {
+  --bg: #191b1f;
+  --card: #24272d;
+  --line: #3a404a;
+  --ink: #f2f4f7;
+  --muted: #b9c0c9;
+  --accent: #ea6da7;
+  --soft: #3c2934;
+  background: var(--bg);
+}
+.shell .content {
+  width: min(100% - 36px, 1180px);
+  padding: 34px clamp(18px, 3vw, 38px) 34px;
+  gap: 18px;
+}
+.shell .content > :first-child { margin-bottom: 6px; }
+.shell .panel { border-radius: 14px; padding: 22px; }
+.shell .panelHeading h2, .shell .setupPanel .panelHeading h2 {
+  font-family: inherit;
+  font-size: clamp(19px, 2.3vw, 24px);
+  letter-spacing: -.4px;
+  font-weight: 700;
+}
+.shell .primary { background: #0876cd; color: white; }
+.shell .secondary { color: var(--ink); }
+.shell .note { margin-top: 0; }
+.shell .settings .note { margin-top: 12px; }
+@media (max-width: 600px) {
+  .shell .content { width: calc(100% - 24px); padding: 24px 18px; }
+  .shell .panel { padding: 16px; }
 }

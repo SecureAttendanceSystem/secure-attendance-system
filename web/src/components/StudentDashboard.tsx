@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import DashboardShell from "./DashboardShell";
 import styles from "@/app/page.module.css";
 
 type Course = { id: string; code: string; title: string; term: string };
@@ -59,12 +60,9 @@ export default function StudentDashboard({ name, onSignOut, busy, faceVerificati
     setSection(next);
   }
 
-  return <section className={styles.dashboard} aria-label="Student dashboard">
-    <header className={styles.dashboardHeader}><div className={styles.portalBrand}><span className={styles.portalMark}>SA</span><b>UNIVERSITY <small>ATTENDANCE</small></b></div><div className={styles.userTools}><span aria-hidden="true">🔔</span><span className={styles.avatar}>{firstName[0]}</span><b>{name}</b><button onClick={onSignOut} disabled={busy}>Sign out</button></div></header>
-    <nav className={styles.dashboardNav} aria-label="Student dashboard sections">
-      {(["home", "attendance", "reports"] as Section[]).map((item) => <button className={section === item ? styles.activeNav : ""} key={item} onClick={() => changeSection(item)}>{item === "home" ? "Home" : item === "attendance" ? "Attendance" : "Reports"}</button>)}
-    </nav>
-    <div className={styles.dashboardContent}>
+  return <DashboardShell<Section> name={name} role="Student" active={section}
+    tabs={[{ id: "home", label: "Home" }, { id: "attendance", label: "Attendance" }, { id: "reports", label: "Reports" }]}
+    onNavigate={changeSection} onSignOut={onSignOut} busy={busy}>
       <div className={styles.dashboardTitle}><div><p className={styles.dashboardEyebrow}>STUDENT HOME</p><h1>Good morning, {firstName}.</h1><p>{selectedTerm === "All courses" ? "Your enrolled courses and current attendance." : `Your courses for ${selectedTerm}.`}</p></div></div>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {section === "home" && <>
@@ -85,6 +83,5 @@ export default function StudentDashboard({ name, onSignOut, busy, faceVerificati
       </>}
       {section === "attendance" && <section className={styles.attendancePanel}><div><p className={styles.dashboardEyebrow}>VERIFICATION DEMO</p><h2>Face verification</h2><p>Live attendance is temporarily unavailable. This face verification test does not record attendance.</p></div><div className={styles.form}>{faceVerification}</div></section>}
       {section === "reports" && <section className={styles.modernPanel}><p className={styles.dashboardEyebrow}>ATTENDANCE OVERVIEW</p><h2>Your current course activity</h2><p>Attendance history will be available when the new session API is integrated.</p><div className={styles.reportCards}><div><strong>{visibleCourses.length}</strong><span>Courses in {selectedTerm}</span></div></div></section>}
-    </div>
-  </section>;
+  </DashboardShell>;
 }

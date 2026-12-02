@@ -24,8 +24,12 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useTheme() {
-  return useSyncExternalStore(subscribe, readTheme, () => "light");
+export function useTheme(): ThemeMode {
+  return useSyncExternalStore<ThemeMode>(
+    subscribe,
+    readTheme,
+    () => "light",
+  );
 }
 
 export function saveThemePreference(theme: ThemeMode) {

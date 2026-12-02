@@ -9,6 +9,7 @@ import {
 } from "react";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import StudentDashboard from "@/components/StudentDashboard";
+import ProfessorPortal from "@/components/ProfessorPortal";
 import { getSupabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 
@@ -86,7 +87,7 @@ function saveThemePreference(theme: ThemeMode) {
 }
 
 export default function Home() {
-  const theme = useSyncExternalStore(
+  const theme = useSyncExternalStore<ThemeMode>(
     subscribeToTheme,
     getThemeSnapshot,
     () => "light",
@@ -459,7 +460,7 @@ export default function Home() {
         </div>
       </header>
 
-      <div className={`${styles.mainLayout} ${profile?.role === "student" ? styles.dashboardLayout : ""}`}>
+      <div className={`${styles.mainLayout} ${(profile?.role === "student" || profile?.role === "professor") ? styles.dashboardLayout : ""}`}>
         <section aria-labelledby="intro-heading" className={styles.intro}>
           <p className={styles.eyebrow}>UNIVERSITY OF NEW BRUNSWICK</p>
           <h1 id="intro-heading">Attendance, made simple.</h1>
@@ -573,6 +574,9 @@ export default function Home() {
                 </div>
               )}
             />
+          ) : profile?.role === "professor" ? (
+            <ProfessorPortal name={profile.full_name} theme={theme}
+              onSignOut={() => void handleSignOut()} signingOut={isSubmitting} signOutError={error} />
           ) : profile ? (
             <div className={styles.form}>
               <p className={styles.message} role="status">Face scan applies to student accounts.</p>
