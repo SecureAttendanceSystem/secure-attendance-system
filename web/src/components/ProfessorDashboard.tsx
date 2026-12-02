@@ -4,6 +4,8 @@ import { useState } from "react";
 import type { ThemeMode } from "@/lib/theme";
 import { formatTerm as term } from "@/lib/term";
 import DashboardShell from "./DashboardShell";
+import TicketReview from "./TicketReview";
+import type { TicketService } from "@/lib/tickets";
 import shared from "@/app/page.module.css";
 import styles from "./ProfessorDashboard.module.css";
 
@@ -13,9 +15,10 @@ export type Student = { id: string; name: string; status: "pending" | "present" 
 export type Session = { id: string; status: "open" | "closed"; startedAt: string; endedAt: string | null; checks: VerificationChecks; students: Student[] };
 export type RosterEntry = { id: string; name: string };
 export type CourseView = { course: Course; draftChecks: VerificationChecks; session: Session | null; roster?: RosterEntry[]; rosterError?: string };
-type Section = "courses" | "attendance" | "reports";
+type Section = "courses" | "attendance" | "reports" | "tickets";
 type Filter = "all" | Student["status"];
 type Props = {
+  ticketService?: TicketService;
   name: string;
   courses: CourseView[];
   selectedCourseId: string;
@@ -60,7 +63,7 @@ function Icon({ name }: { name: string }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
 
-export default function ProfessorDashboard({ name, courses, selectedCourseId, onSelectCourse, onChangeCheck, onStartSession, onEndSession, onRefresh, onSignOut, connection, lastUpdated, busy = false, error, theme, preview = false, loading = false, courseLoadFailed = false, onReload }: Props) {
+export default function ProfessorDashboard({ name, courses, selectedCourseId, onSelectCourse, onChangeCheck, onStartSession, onEndSession, onRefresh, onSignOut, connection, lastUpdated, busy = false, error, theme, preview = false, loading = false, courseLoadFailed = false, onReload, ticketService }: Props) {
   const [section, setSection] = useState<Section>("courses");
   const [query, setQuery] = useState("");
   const [selectedTerm, setSelectedTerm] = useState("All courses");
@@ -84,19 +87,20 @@ export default function ProfessorDashboard({ name, courses, selectedCourseId, on
   function navigate(next: Section) { if (section !== "courses" && next === "courses") setSelectedTerm("All courses"); setSection(next); setConfirmEnd(null); }
 
   return <DashboardShell<Section> name={name} role="Professor" active={section}
-    tabs={[{ id: "courses", label: "My courses" }, { id: "attendance", label: "Attendance" }, { id: "reports", label: "Reports" }]}
+    tabs={[{ id: "courses", label: "My courses" }, { id: "attendance", label: "Attendance" }, { id: "tickets", label: "Tickets" }, { id: "reports", label: "Reports" }]}
     onNavigate={navigate} onSignOut={onSignOut} busy={busy}
     className={`${styles.shell} ${theme === "dark" ? styles.dark : ""}`} contentClassName={styles.content}>
       <div className={shared.dashboardTitle}>
         <div><p className={shared.dashboardEyebrow}>PROFESSOR HOME</p>
-          <h1>{section === "courses" ? `Welcome, ${name}.` : section === "attendance" ? "Attendance" : "Reports"}</h1>
-          <p>{section === "courses" ? "Manage your assigned courses and attendance settings." : section === "attendance" ? "Monitor attendance and review check-ins." : "Review course summaries and attendance history."}</p>
+          <h1>{section === "courses" ? `Welcome, ${name}.` : section === "attendance" ? "Attendance" : section === "tickets" ? "Ticket review" : "Reports"}</h1>
+          <p>{section === "courses" ? "Manage your assigned courses and attendance settings." : section === "attendance" ? "Monitor attendance and review check-ins." : section === "tickets" ? "Review requests with a reason for every decision." : "Review course summaries and attendance history."}</p>
         </div>
         {onReload && <button type="button" className={styles.secondary} disabled={loading || busy} onClick={onReload}><Icon name="refresh"/> Refresh data</button>}
       </div>
       {error && <div className={styles.error} role="alert">{error}</div>}
       {loading && <p role="status" className={styles.update}>Loading your courses and rosters…</p>}
-      {!preview && <p className={styles.note} role="status">Live attendance is temporarily unavailable. Verification selections are drafts only.</p>}
+      {!preview && section !== "tickets" && <p className={styles.note} role="status">Live attendance is temporarily unavailable. Verification selections are drafts only.</p>}
+      {section === "tickets" && <TicketReview courses={courses.map(view => view.course)} service={ticketService} />}
       {section === "courses" && <div className={shared.dashboardGrid}>
         <section aria-label="My courses" className={shared.coursesSection}>
           <div className={shared.sectionHeading}><h2>My Courses</h2><span>{loading ? "Loading…" : courseLoadFailed ? "Unavailable" : `${visibleCourses.length} courses`}</span></div>
