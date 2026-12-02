@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import { formatTerm } from "@/lib/term";
 import DashboardShell from "./DashboardShell";
 import styles from "@/app/page.module.css";
 
@@ -18,10 +19,10 @@ function CourseCard({ course, onClick }: { course: Course; onClick: () => void }
   </button>;
 }
 
-// Format stored values such as 2026FALL as a readable term label.
-function formatTerm(term: string) {
-  const match = term.match(/^(\d{4})(FALL|WINTER|SUMMER)$/i);
-  return match ? `${match[2][0]}${match[2].slice(1).toLowerCase()} ${match[1]}` : term;
+// Greet by the browser's local time of day.
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
 
 // Load the signed-in student's real courses from the API.
@@ -52,7 +53,7 @@ export default function StudentDashboard({ name, onSignOut, busy, faceVerificati
     return () => { cancelled = true; window.clearInterval(timer); };
   }, []);
 
-  const terms = useMemo(() => [...new Set(["Fall 2026", "Winter 2027", ...(courses ?? []).map((course) => formatTerm(course.term))])], [courses]);
+  const terms = useMemo(() => [...new Set([...(courses ?? []).map((course) => formatTerm(course.term))])], [courses]);
   const visibleCourses = (courses ?? []).filter((course) => selectedTerm === "All courses" || formatTerm(course.term) === selectedTerm);
   const selectedCourse = visibleCourses[0];
   function changeSection(next: Section) {
@@ -63,7 +64,7 @@ export default function StudentDashboard({ name, onSignOut, busy, faceVerificati
   return <DashboardShell<Section> name={name} role="Student" active={section}
     tabs={[{ id: "home", label: "Home" }, { id: "attendance", label: "Attendance" }, { id: "reports", label: "Reports" }]}
     onNavigate={changeSection} onSignOut={onSignOut} busy={busy}>
-      <div className={styles.dashboardTitle}><div><p className={styles.dashboardEyebrow}>STUDENT HOME</p><h1>Good morning, {firstName}.</h1><p>{selectedTerm === "All courses" ? "Your enrolled courses and current attendance." : `Your courses for ${selectedTerm}.`}</p></div></div>
+      <div className={styles.dashboardTitle}><div><p className={styles.dashboardEyebrow}>STUDENT HOME</p><h1>{greeting()}, {firstName}.</h1><p>{selectedTerm === "All courses" ? "Your enrolled courses and current attendance." : `Your courses for ${selectedTerm}.`}</p></div></div>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {section === "home" && <>
         <section className={styles.checkinBanner}><span className={styles.infoIcon}>i</span><div><b>{selectedCourse ? `${selectedCourse.code} · ${selectedCourse.title}` : "Your attendance"}</b><small>Live attendance is temporarily unavailable.</small></div><button onClick={() => setSection("attendance")}>View attendance</button></section>
@@ -82,6 +83,6 @@ export default function StudentDashboard({ name, onSignOut, busy, faceVerificati
         </div>
       </>}
       {section === "attendance" && <section className={styles.attendancePanel}><div><p className={styles.dashboardEyebrow}>VERIFICATION DEMO</p><h2>Face verification</h2><p>Live attendance is temporarily unavailable. This face verification test does not record attendance.</p></div><div className={styles.form}>{faceVerification}</div></section>}
-      {section === "reports" && <section className={styles.modernPanel}><p className={styles.dashboardEyebrow}>ATTENDANCE OVERVIEW</p><h2>Your current course activity</h2><p>Attendance history will be available when the new session API is integrated.</p><div className={styles.reportCards}><div><strong>{visibleCourses.length}</strong><span>Courses in {selectedTerm}</span></div></div></section>}
+      {section === "reports" && <section className={styles.modernPanel}><p className={styles.dashboardEyebrow}>ATTENDANCE OVERVIEW</p><h2>Your current course activity</h2><p>Attendance history will be available when the new session API is integrated.</p><div className={styles.reportCards}><div><strong>{visibleCourses.length}</strong><span>{selectedTerm === "All courses" ? "Courses" : `Courses in ${selectedTerm}`}</span></div></div></section>}
   </DashboardShell>;
 }

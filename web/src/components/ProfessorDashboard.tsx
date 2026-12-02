@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ThemeMode } from "@/lib/theme";
+import { formatTerm as term } from "@/lib/term";
 import DashboardShell from "./DashboardShell";
 import shared from "@/app/page.module.css";
 import styles from "./ProfessorDashboard.module.css";
@@ -41,7 +42,6 @@ const options = [
 ] as const;
 const labels = { pending: "Not checked in", present: "Present", flagged: "Flagged for review", failed: "Failed" } as const;
 function time(value: string | null) { return value ? new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "—"; }
-function term(value: string) { const match = /^(\d{4})(FALL|WINTER|SUMMER)$/i.exec(value); return match ? `${match[2][0].toUpperCase()}${match[2].slice(1).toLowerCase()} ${match[1]}` : value; }
 function count(session: Session | null, status: Student["status"]) { return session?.students.filter(s => s.status === status).length ?? 0; }
 function Icon({ name }: { name: string }) {
   const paths: Record<string, React.ReactNode> = {

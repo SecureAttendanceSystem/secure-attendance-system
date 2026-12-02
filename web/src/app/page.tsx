@@ -1,28 +1,21 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import StudentDashboard from "@/components/StudentDashboard";
 import ProfessorPortal from "@/components/ProfessorPortal";
+import { API_BASE_URL } from "@/lib/api";
 import { getSupabase } from "@/lib/supabase";
+import { saveThemePreference, useTheme } from "@/lib/theme";
 import styles from "./page.module.css";
 
 type Role = "student" | "professor";
 type AuthMode = "login" | "signup";
-type ThemeMode = "light" | "dark";
 type Profile = { full_name: string; role: string };
 type FaceScanResult = { matched: boolean; distance: number };
 
 // Turn this on when self-service sign-up is ready to be shown again.
 const SIGN_UP_ENABLED = false;
-
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:18000").replace(/\/$/, "");
 
 const NOT_CONFIGURED =
   "Sign-in isn't configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in web/.env.local.";
@@ -53,45 +46,8 @@ function apiError(data: unknown, fallback: string): string {
   return fallback;
 }
 
-// Read the saved preference after hydration so server and browser markup initially agree.
-const themeListeners = new Set<() => void>();
-let fallbackTheme: ThemeMode = "light";
-
-function getThemeSnapshot(): ThemeMode {
-  try {
-    const savedTheme = window.localStorage.getItem("attendance-theme");
-    fallbackTheme = savedTheme === "dark" ? "dark" : "light";
-  } catch (error) {
-    console.error("Could not read the theme preference.", error);
-  }
-  return fallbackTheme;
-}
-
-function subscribeToTheme(listener: () => void) {
-  themeListeners.add(listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    themeListeners.delete(listener);
-    window.removeEventListener("storage", listener);
-  };
-}
-
-function saveThemePreference(theme: ThemeMode) {
-  fallbackTheme = theme;
-  try {
-    window.localStorage.setItem("attendance-theme", theme);
-  } catch (error) {
-    console.error("Could not save the theme preference.", error);
-  }
-  themeListeners.forEach((listener) => listener());
-}
-
 export default function Home() {
-  const theme = useSyncExternalStore<ThemeMode>(
-    subscribeToTheme,
-    getThemeSnapshot,
-    () => "light",
-  );
+  const theme = useTheme();
   const [mode, setMode] = useState<AuthMode>("login");
   const [role, setRole] = useState<Role>("student");
   const [email, setEmail] = useState("");

@@ -10,7 +10,7 @@ function readTheme(): ThemeMode {
   try {
     currentTheme = localStorage.getItem("attendance-theme") === "dark" ? "dark" : "light";
   } catch {
-    currentTheme = "light";
+    // Storage is unavailable; keep the choice made on this page.
   }
   return currentTheme;
 }
