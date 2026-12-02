@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models.enums import CheckKind, SessionStatus
+from app.models.enums import AttendanceStatus, CheckKind, SessionStatus
 
 
 class SessionStart(BaseModel):
@@ -53,3 +53,14 @@ class SessionAttendance(BaseModel):
     present: list[AttendanceEntry]
     flagged: list[AttendanceEntry]
     failed: list[AttendanceEntry]
+
+
+class CheckInResult(BaseModel):
+    """The student's own result. Like AttendanceEntry, it never carries face data."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    session_id: UUID
+    status: AttendanceStatus
+    reason: str | None
+    checked_in_at: datetime

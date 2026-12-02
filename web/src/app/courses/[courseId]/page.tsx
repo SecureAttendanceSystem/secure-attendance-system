@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import CheckIn from "@/components/CheckIn";
 import { apiFetch } from "@/lib/api";
 import { useActiveSession } from "@/lib/useActiveSession";
 import { formatTerm } from "@/lib/term";
@@ -10,7 +11,7 @@ import styles from "@/app/page.module.css";
 
 type Course = { id: string; code: string; title: string; term: string };
 
-// Load one enrolled course while the replacement attendance API is developed.
+// One enrolled course: whether attendance is open, and the student's check-in.
 export default function CoursePage() {
   const router = useRouter();
   const { courseId } = useParams<{ courseId: string }>();
@@ -38,7 +39,7 @@ export default function CoursePage() {
         <section className={styles.coursePagePanel} aria-live="polite"><h2>Attendance</h2>
           {sessionError ? <p className={styles.error} role="alert">{sessionError}</p>
             : session === undefined ? <p>Checking for an open session…</p>
-            : session ? <p><b>Attendance is open</b>{session.actual_start && ` since ${new Date(session.actual_start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}. Check-in will be available here.</p>
+            : session ? <><p><b>Attendance is open</b>{session.actual_start && ` since ${new Date(session.actual_start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}.</p><CheckIn key={session.id} session={session} /></>
             : <p>No attendance session is open for this course right now. This page updates when your professor starts one.</p>}
           {connection === "stale" && <p><small>Live updates are disconnected. Reload the page to check again.</small></p>}
         </section>
