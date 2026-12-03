@@ -11,7 +11,7 @@ import styles from "./page.module.css";
 
 type Role = "student" | "professor";
 type AuthMode = "login" | "signup";
-type Profile = { full_name: string; role: string };
+type Profile = { id: string; full_name: string; role: string };
 type FaceScanResult = { matched: boolean; distance: number };
 
 // Turn this on when self-service sign-up is ready to be shown again.
@@ -462,6 +462,7 @@ export default function Home() {
 
           {profile?.role === "student" ? (
             <StudentDashboard
+              key={profile.id}
               name={profile.full_name}
               onSignOut={() => void handleSignOut()}
               busy={isSubmitting}

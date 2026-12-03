@@ -926,5 +926,36 @@
 .primaryButton, .checkinBanner button { border-radius: 8px; font-weight: 650; }
 .modernPanel { padding: clamp(22px, 3vw, 32px); }
 .dark .dashboard { background: #191b1f; }
+/* Student records share the portal theme and remain readable on narrow screens. */
+.studentActivity { margin-top: 24px; padding: clamp(18px, 3vw, 28px); border: 1px solid #dfe4eb; border-radius: 14px; background: #fff; color: #20242b; box-shadow: 0 10px 28px rgb(28 39 54 / 5%); }
+.studentActivity h3 { margin: 20px 0 12px; font-size: 16px; }
+.studentNotice { padding: 16px; margin: 12px 0; border-radius: 9px; background: #f3f6fa; color: #526173; line-height: 1.6; }
+.studentSummaryGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.studentSummaryGrid article { display: grid; gap: 10px; padding: 18px; border: 1px solid #dfe4eb; border-radius: 10px; }
+.studentSummaryGrid small { color: #5b6775; }
+.studentStatus { display: inline-block; width: fit-content; padding: 5px 9px; border-radius: 7px; background: #edf1f6; color: #425369; font-size: 12px; }
+.studentStatus[data-status="present"], .studentStatus[data-status="within"] { color: #176b45; background: #e5f5eb; }
+.studentStatus[data-status="approaching"], .studentStatus[data-status="reached"], .studentStatus[data-status="flagged"], .studentStatus[data-status="late"] { color: #865600; background: #fff1d6; }
+.studentStatus[data-status="absent"], .studentStatus[data-status="failed"], .studentStatus[data-status="exceeded"] { color: #a33130; background: #fdebea; }
+.studentSessionList { display: grid; gap: 12px; }
+.studentSessionList article { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; padding: 18px; border: 1px solid #dfe4eb; border-radius: 10px; }
+.studentSessionList p { margin-top: 8px; color: #5b6775; }
+.studentSessionList a, .studentActions a { color: #0766b8; font-weight: 600; }
+.studentFilter { display: grid; gap: 8px; max-width: 280px; margin: 20px 0; }
+.studentFilter select { padding: 10px; border: 1px solid #c9d3df; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+.studentTableWrap { overflow-x: auto; margin-top: 18px; }
+.studentHistory { width: 100%; border-collapse: collapse; min-width: 620px; text-align: left; font-size: 14px; }
+.studentHistory caption { text-align: left; padding: 8px 0 16px; color: #526173; }
+.studentHistory th, .studentHistory td { padding: 14px 12px; border-bottom: 1px solid #e4e9ef; vertical-align: top; line-height: 1.5; }
+.studentHistory small { display: block; margin-top: 4px; color: #5b6775; }
+.studentDevice { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; margin: 24px 0; }.studentDevice dt { color: #526173; }.studentDevice dd { margin: 0; }
+.studentActions { margin-top: 22px; padding-top: 16px; border-top: 1px solid #e4e9ef; font-size: 13px; color: #5b6775; }
+.studentActivity :is(a, button, select):focus-visible { outline: 2px solid #0876cd; outline-offset: 3px; }
+.dark .studentActivity { background: #24272d; border-color: #3a404a; color: #f2f4f7; }
+.dark .studentNotice, .dark .studentFilter select { background: #2c323b; color: #c5ceda; }
+.dark .studentHistory :is(th, td), .dark .studentActions, .dark .studentSummaryGrid article, .dark .studentSessionList article { border-color: #3a404a; }
+.dark .studentActivity :is(small, caption), .dark .studentDevice dt, .dark .studentSessionList p, .dark .studentActions { color: #b9c0c9; }
+.dark .studentActivity a { color: #87c9ff; }
+@media (max-width: 700px) { .studentSummaryGrid { grid-template-columns: 1fr; }.studentDevice { grid-template-columns: 1fr; gap: 8px; }.studentDevice dd { margin-bottom: 12px; } }
 .dark .modernPanel { background: linear-gradient(135deg, #24272d, #202832); border-color: #3a404a; }
 @media (max-width: 600px) { .dashboardHeader { padding: 0 14px; }.dashboardNav { padding: 0 14px; }.dashboardContent { width: min(100% - 24px, 1180px); padding-top: 24px; }.courseArt { height: 58px; }.courseCardBody { padding: 10px; }.courseCardBody strong { font-size: 12px; }.dashboardTitle h1 { font-size: 27px; } }
